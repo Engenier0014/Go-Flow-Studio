@@ -1,0 +1,46 @@
+# ---------------------------------------------------------------------------
+# Go-Flow Studio
+# ---------------------------------------------------------------------------
+
+# Third-party / seller-supplied extension archives.
+# This repository is PUBLIC. The seller's extension is proprietary third-party
+# code: never commit it, any adapted copy of it, or anything extracted from it.
+# Its checksum and provenance are recorded in input/README.md instead.
+input/*
+!input/README.md
+
+# Extraction / inspection workspace (untrusted extracted files, generated reports)
+work/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Android / Gradle / Kotlin (for later phases)
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+.kotlin/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Secrets — never commit credentials
+.env
+.env.*
+secrets.properties
+*.pem
+*.p12
+
+# OS noise
+.DS_Store
+Thumbs.db
