@@ -4,6 +4,9 @@ import com.goflowstudio.core.data.BrowserAppSource
 import com.goflowstudio.core.data.ConnectivitySource
 import com.goflowstudio.core.data.SystemStatusRepository
 import com.goflowstudio.core.model.ProductionComponent
+import com.goflowstudio.core.model.Project
+import com.goflowstudio.core.model.ProjectState
+import com.goflowstudio.core.model.VideoFormat
 import com.goflowstudio.core.model.StatusKind
 import java.time.Clock
 import java.time.Instant
@@ -12,6 +15,7 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -24,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -42,6 +47,8 @@ class HomeViewModelTest {
         override fun anyBrowserAvailable() = true
     }
 
+    private val projects = MutableSharedFlow<List<Project>>(replay = 1)
+
     // 09:30 UTC
     private val clock = Clock.fixed(Instant.parse("2026-12-03T09:30:00Z"), ZoneOffset.UTC)
 
@@ -57,7 +64,7 @@ class HomeViewModelTest {
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
             minimumCheckMillis = 0,
         )
-        return HomeViewModel(repository, clock).also { vm ->
+        return HomeViewModel(repository, projects, clock).also { vm ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect { } }
         }
     }
@@ -82,6 +89,29 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun recentProjectsAreUnknownUntilReadThenLimited() = runTest {
+        val vm = viewModel().also { settle() }
+        assertNull("projects must not look empty before they are read", vm.uiState.value.recentProjects)
+
+        projects.emit(emptyList())
+        settle()
+        assertEquals(emptyList<Project>(), vm.uiState.value.recentProjects)
+
+        projects.emit((1..12).map { project("p$it") })
+        settle()
+        assertEquals((1..HomeViewModel.RECENT_LIMIT).map { "p$it" }, vm.uiState.value.recentProjects!!.map { it.id })
+        assertEquals(clock.millis(), vm.uiState.value.nowMillis)
+    }
+
+    @Test
+    fun readyCountOnlyCountsVerifiedParts() = runTest {
+        lemur = "5.0"
+        val state = viewModel().also { settle() }.uiState.value
+        assertEquals(state.components.count { it.kind == StatusKind.Ready || it.kind == StatusKind.Connected }, state.readyCount)
+        assertTrue(state.readyCount < state.components.size)
+    }
+
+    @Test
     fun offlineIsShownAsOffline() = runTest {
         connectivity.state.value = false
         val state = viewModel().also { settle() }.uiState.value
@@ -101,6 +131,19 @@ class HomeViewModelTest {
         assertEquals("Working late", greetingFor(LocalTime.of(22, 0)))
     }
 }
+
+private fun project(id: String) = Project(
+    id = id,
+    title = "Project $id",
+    idea = "An idea for $id",
+    profileId = null,
+    format = VideoFormat.Landscape,
+    durationSeconds = 60,
+    language = "English",
+    state = ProjectState.Draft,
+    createdAtMillis = 0,
+    updatedAtMillis = 0,
+)
 
 /**
  * Runs every task due within the next few seconds of virtual time, including work in

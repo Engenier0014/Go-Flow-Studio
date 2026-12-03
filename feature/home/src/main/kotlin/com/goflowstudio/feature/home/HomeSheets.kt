@@ -1,7 +1,7 @@
 package com.goflowstudio.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,9 +15,11 @@ import com.goflowstudio.core.designsystem.component.GlassBottomSheet
 import com.goflowstudio.core.designsystem.component.GlassButton
 import com.goflowstudio.core.designsystem.component.GlassButtonStyle
 import com.goflowstudio.core.designsystem.component.GlassCard
+import com.goflowstudio.core.designsystem.component.GlassDivider
 import com.goflowstudio.core.designsystem.component.GlassEmptyState
 import com.goflowstudio.core.designsystem.component.GlassIconTile
 import com.goflowstudio.core.designsystem.component.GlassStatusIndicator
+import com.goflowstudio.core.designsystem.component.GlassStatusRow
 import com.goflowstudio.core.designsystem.component.SheetBullet
 import com.goflowstudio.core.designsystem.component.SheetFact
 import com.goflowstudio.core.designsystem.component.SheetParagraph
@@ -53,35 +55,42 @@ internal fun AccountSheet(onDismiss: () -> Unit, onOpenSettings: () -> Unit) {
     }
 }
 
+/** Every production component with its checked status; each row opens its details. */
 @Composable
-internal fun CreateVideoSheet(onDismiss: () -> Unit, onOpenStudio: () -> Unit) {
-    GlassBottomSheet(onDismissRequest = onDismiss, title = "New video", modifier = Modifier.testTag("create_sheet")) {
-        SheetParagraph("Creating projects arrives in Phase 2. This is how each video will be made, with your approval at every step:")
-        GlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PipelineStep(GoFlowIcons.Bulb, "Idea and research", "The AI Director plans the story")
-                PipelineStep(GoFlowIcons.Document, "Script and storyboard", "You approve every scene")
-                PipelineStep(GoFlowIcons.Image, "Scenes generated in Google Flow", "Through the browser and extension")
-                PipelineStep(GoFlowIcons.Waveform, "Voice-over and edit", "ElevenLabs and the Editing Brain")
-                PipelineStep(GoFlowIcons.Film, "Render and quality checks", "On the phone or a render service")
-                PipelineStep(GoFlowIcons.Package, "Delivery package", "Ready for you to publish yourself")
+internal fun ReadinessSheet(
+    state: HomeUiState,
+    onDismiss: () -> Unit,
+    onRefresh: () -> Unit,
+    onOpenComponent: (ProductionComponent) -> Unit,
+) {
+    GlassBottomSheet(onDismissRequest = onDismiss, title = "Production readiness", modifier = Modifier.testTag("readiness_sheet")) {
+        SheetParagraph(
+            if (state.checking) "Checking this device…"
+            else "${state.readyCount} of ${state.components.size} parts are ready. ${state.lastChecked.orEmpty()}. Only real checks count: nothing is shown as connected until it has been verified.",
+        )
+        GlassCard(contentPadding = PaddingValues(vertical = 6.dp)) {
+            state.components.forEachIndexed { index, status ->
+                if (index > 0) GlassDivider()
+                GlassStatusRow(
+                    title = status.component.title,
+                    kind = status.kind,
+                    detail = status.detail,
+                    icon = status.component.icon(),
+                    onClick = { onOpenComponent(status.component) },
+                    onClickLabel = "Show details",
+                    showChevron = true,
+                    modifier = Modifier.testTag("status_${status.component.name}"),
+                )
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassButton("Close", onClick = onDismiss, style = GlassButtonStyle.Secondary, modifier = Modifier.weight(1f))
-            GlassButton("Explore the Studio", onClick = onOpenStudio, modifier = Modifier.weight(1.4f))
-        }
-    }
-}
-
-@Composable
-private fun PipelineStep(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlassIconTile(icon, size = 38.dp)
-        Column {
-            Text(title, style = GoFlowTheme.typography.titleSmall, color = GoFlowTheme.colors.textPrimary)
-            Text(detail, style = GoFlowTheme.typography.bodySmall, color = GoFlowTheme.colors.textSecondary)
-        }
+        GlassButton(
+            text = if (state.checking) "Checking…" else "Re-check",
+            onClick = onRefresh,
+            enabled = !state.checking,
+            style = GlassButtonStyle.Secondary,
+            leadingIcon = GoFlowIcons.Refresh,
+            modifier = Modifier.fillMaxWidth().testTag("recheck"),
+        )
     }
 }
 

@@ -117,17 +117,20 @@ fun GlassBottomSheet(
 
 /**
  * A raised glass dialog for decisions that need confirmation, for example clearing the cache.
+ * [content] adds controls under the message, such as a text field for a new name.
  */
 @Composable
 fun GlassDialog(
     onDismissRequest: () -> Unit,
     title: String,
-    message: String,
+    message: String?,
     confirmText: String,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     dismissText: String? = "Cancel",
     icon: ImageVector? = null,
+    confirmEnabled: Boolean = true,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = GoFlowTheme.colors
     Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -143,13 +146,14 @@ fun GlassDialog(
             ) {
                 if (icon != null) GlassIconTile(icon, size = 48.dp)
                 Text(title, style = GoFlowTheme.typography.headline, color = colors.textPrimary, modifier = Modifier.semantics { heading() })
-                Text(message, style = GoFlowTheme.typography.bodyLarge, color = colors.textSecondary)
+                if (message != null) Text(message, style = GoFlowTheme.typography.bodyLarge, color = colors.textSecondary)
+                if (content != null) content()
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                     if (dismissText != null) {
                         GlassButton(dismissText, onClick = onDismissRequest, style = GlassButtonStyle.Ghost)
                     }
-                    GlassButton(confirmText, onClick = onConfirm, style = GlassButtonStyle.Primary)
+                    GlassButton(confirmText, onClick = onConfirm, style = GlassButtonStyle.Primary, enabled = confirmEnabled)
                 }
             }
         }

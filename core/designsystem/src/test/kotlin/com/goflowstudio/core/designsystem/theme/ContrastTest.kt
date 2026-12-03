@@ -17,13 +17,15 @@ class ContrastTest {
     private val colors = GoFlowColors()
 
     /**
-     * Just under the top bar, where the rose and peach glows overlap: the brightest backdrop that
-     * scrolling content reaches (the glows' peaks lie above the top edge of the screen).
+     * Just under the top bar, where the sky and ice glows overlap: the brightest backdrop that
+     * scrolling content reaches (the glows' peaks lie above the top edge of the screen). Rendered
+     * values 100 dp from the top of a phone are about sky 0.12 and ice 0.03; these bounds leave a
+     * margin.
      */
-    private val underContent = backdrop(rose = 0.40f, peach = 0.15f)
+    private val underContent = backdrop(sky = 0.16f, ice = 0.06f)
 
-    /** The very top of the screen, behind the status bar and the top bar. */
-    private val underChrome = backdrop(rose = 0.62f, peach = 0.32f)
+    /** The very top of the screen, behind the status bar and the top bar (rendered: 0.31 / 0.19). */
+    private val underChrome = backdrop(sky = 0.36f, ice = 0.22f)
 
     private val contentTones = listOf(GlassTone.Subtle, GlassTone.Regular, GlassTone.Raised)
 
@@ -91,10 +93,10 @@ class ContrastTest {
     private fun assertEquals(expected: Double, actual: Double) =
         org.junit.Assert.assertEquals(expected, actual, 0.01)
 
-    private fun backdrop(rose: Float, peach: Float): Color {
+    private fun backdrop(sky: Float, ice: Float): Color {
         var c = colors.backgroundTop
-        c = over(GoFlowPalette.GlowRose.copy(alpha = rose), c)
-        c = over(GoFlowPalette.GlowPeach.copy(alpha = peach), c)
+        c = over(GoFlowPalette.GlowSky.copy(alpha = sky), c)
+        c = over(GoFlowPalette.GlowIce.copy(alpha = ice), c)
         return over(Color.White.copy(alpha = 0.03f), c) // the grain lightens the backdrop slightly
     }
 

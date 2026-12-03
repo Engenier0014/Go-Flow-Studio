@@ -37,6 +37,9 @@ object GoFlowIcons {
     val Search: ImageVector by lazy { line("Search", "M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M16 16l4.5 4.5") }
     val ExternalLink: ImageVector by lazy { line("ExternalLink", "M14 4.5h5.5V10", "M19.5 4.5 11 13", "M17 13.5v5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 4 18.5v-10A1.5 1.5 0 0 1 5.5 7h5") }
     val Trash: ImageVector by lazy { line("Trash", "M4.5 7h15", "M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7", "M6.5 7l.8 11.6A1.5 1.5 0 0 0 8.8 20h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7", "M10.5 11v5", "M13.5 11v5") }
+    val Pencil: ImageVector by lazy { line("Pencil", "M4.5 19.5l.9-4.1L15.6 5.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.6 18.6z", "M13.5 7.3l3.2 3.2") }
+    val Copy: ImageVector by lazy { line("Copy", "M9 8.5h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 19v-9A1.5 1.5 0 0 1 9 8.5z", "M16.5 5.5V5A1.5 1.5 0 0 0 15 3.5H6A1.5 1.5 0 0 0 4.5 5v9A1.5 1.5 0 0 0 6 15.5h.5") }
+    val Desktop: ImageVector by lazy { line("Desktop", "M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 16H5a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 5 4.5z", "M9 20h6", "M12 16v4") }
     val Download: ImageVector by lazy { line("Download", "M12 4v11", "M7 10.5l5 5 5-5", "M5 19.5h14") }
     val More: ImageVector by lazy { line("More", "M6 12h.01", "M12 12h.01", "M18 12h.01", stroke = 2.6f) }
 

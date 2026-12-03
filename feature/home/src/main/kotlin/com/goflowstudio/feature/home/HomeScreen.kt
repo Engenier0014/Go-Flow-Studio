@@ -1,18 +1,32 @@
 package com.goflowstudio.feature.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -27,24 +41,29 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.goflowstudio.core.designsystem.brand.BrandGradientColors
 import com.goflowstudio.core.designsystem.brand.BrandWordmark
-import com.goflowstudio.core.designsystem.component.GlassActionPill
 import com.goflowstudio.core.designsystem.component.GlassBanner
 import com.goflowstudio.core.designsystem.component.GlassCard
-import com.goflowstudio.core.designsystem.component.GlassDivider
 import com.goflowstudio.core.designsystem.component.GlassEmptyState
 import com.goflowstudio.core.designsystem.component.GlassIconButton
 import com.goflowstudio.core.designsystem.component.GlassScreen
 import com.goflowstudio.core.designsystem.component.GlassSectionHeader
-import com.goflowstudio.core.designsystem.component.GlassStatusRow
+import com.goflowstudio.core.designsystem.component.GlassSlideToAction
 import com.goflowstudio.core.designsystem.component.GlassTopBar
+import com.goflowstudio.core.designsystem.component.StatusDot
+import com.goflowstudio.core.designsystem.glass.glass
 import com.goflowstudio.core.designsystem.icon.GoFlowIcons
+import com.goflowstudio.core.designsystem.project.ProjectPoster
+import com.goflowstudio.core.designsystem.theme.GlassTone
 import com.goflowstudio.core.designsystem.theme.GoFlowTheme
 import com.goflowstudio.core.model.ComponentStatus
 import com.goflowstudio.core.model.ProductionComponent
+import com.goflowstudio.core.model.Project
 
 @Composable
 fun HomeRoute(
     viewModel: HomeViewModel,
+    onCreateVideo: (profileId: String?) -> Unit,
+    onOpenProject: (projectId: String) -> Unit,
     onOpenStudio: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -59,6 +78,8 @@ fun HomeRoute(
     HomeScreen(
         state = state,
         onRefresh = viewModel::refresh,
+        onCreateVideo = onCreateVideo,
+        onOpenProject = onOpenProject,
         onOpenStudio = onOpenStudio,
         onOpenBrowser = onOpenBrowser,
         onOpenSettings = onOpenSettings,
@@ -66,16 +87,23 @@ fun HomeRoute(
     )
 }
 
+/**
+ * Home starts videos (docs/UX_PLAN.md §4.1): the style deck, the headline, slide to create, the
+ * projects to continue, and one compact production-readiness card.
+ */
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     onRefresh: () -> Unit,
+    onCreateVideo: (profileId: String?) -> Unit,
+    onOpenProject: (projectId: String) -> Unit,
     onOpenStudio: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    var front by rememberSaveable { mutableIntStateOf(0) }
     val spacing = GoFlowTheme.spacing
     val screenPadding = Modifier.padding(horizontal = spacing.screen)
 
@@ -94,11 +122,17 @@ fun HomeScreen(
             }
         },
     ) {
-        item(key = "hero") {
-            HeroArtwork(Modifier.padding(top = spacing.sm))
+        item(key = "deck") {
+            StyleDeck(
+                cards = StyleCards,
+                front = front,
+                onFrontChange = { front = it },
+                onOpen = { card -> onCreateVideo(card.profile?.id) },
+                modifier = Modifier.padding(top = spacing.md),
+            )
         }
         item(key = "headline") {
-            Column(screenPadding.padding(top = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Column(screenPadding.padding(top = spacing.xxl), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(state.greeting, style = GoFlowTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Normal), color = GoFlowTheme.colors.textSecondary)
                 Text(
                     text = buildAnnotatedString {
@@ -118,9 +152,9 @@ fun HomeScreen(
             }
         }
         item(key = "cta") {
-            GlassActionPill(
+            GlassSlideToAction(
                 text = "Create New Video",
-                onClick = { sheet = SHEET_CREATE },
+                onComplete = { onCreateVideo(StyleCards[front % StyleCards.size].profile?.id) },
                 modifier = screenPadding.padding(top = spacing.xxl).testTag("create_new_video"),
             )
         }
@@ -135,39 +169,45 @@ fun HomeScreen(
                 )
             }
         }
-        item(key = "status_header") {
+        item(key = "continue_header") {
+            val projects = state.recentProjects
             GlassSectionHeader(
-                title = "Production system",
-                supportingText = state.lastChecked ?: "Checking this device…",
-                actionLabel = "Re-check",
-                actionIcon = GoFlowIcons.Refresh,
-                actionEnabled = !state.checking,
-                onAction = onRefresh,
-                modifier = screenPadding.padding(top = spacing.xxxl, bottom = spacing.md),
+                title = "Continue",
+                supportingText = when {
+                    projects == null -> "Loading your projects…"
+                    projects.isEmpty() -> "Your projects will appear here"
+                    else -> "Pick up where you left off"
+                },
+                actionLabel = if (!projects.isNullOrEmpty()) "Studio" else null,
+                actionIcon = GoFlowIcons.ChevronRight,
+                onAction = onOpenStudio,
+                modifier = screenPadding
+                    .padding(top = spacing.xxxl, bottom = spacing.md)
+                    .testTag(if (projects == null) "continue_loading" else "continue_header"),
             )
         }
-        item(key = "status_card") {
-            GlassCard(modifier = screenPadding, contentPadding = PaddingValues(vertical = 6.dp)) {
-                state.components.forEachIndexed { index, status ->
-                    if (index > 0) GlassDivider()
-                    ComponentRow(status, onClick = { sheet = SHEET_COMPONENT_PREFIX + status.component.name })
+        item(key = "continue") {
+            val projects = state.recentProjects
+            if (projects.isNullOrEmpty()) {
+                if (projects != null) {
+                    GlassCard(modifier = screenPadding.testTag("projects_empty")) {
+                        GlassEmptyState(
+                            icon = GoFlowIcons.Film,
+                            title = "No projects yet",
+                            message = "Slide \"Create New Video\" above to describe your first video. It is saved on this phone straight away.",
+                        )
+                    }
                 }
+            } else {
+                ContinueRow(projects, state.nowMillis, onOpenProject)
             }
         }
-        item(key = "projects_header") {
-            GlassSectionHeader(
-                title = "Recent projects",
-                modifier = screenPadding.padding(top = spacing.xxxl, bottom = spacing.md),
+        item(key = "readiness") {
+            ReadinessCard(
+                state = state,
+                onClick = { sheet = SHEET_READINESS },
+                modifier = screenPadding.padding(top = spacing.xxxl),
             )
-        }
-        item(key = "projects_empty") {
-            GlassCard(modifier = screenPadding) {
-                GlassEmptyState(
-                    icon = GoFlowIcons.Folder,
-                    title = "No projects yet",
-                    message = "Your video projects will appear here. Creating projects arrives in Phase 2.",
-                )
-            }
         }
         item(key = "end") { Spacer(Modifier.height(spacing.lg)) }
     }
@@ -178,9 +218,11 @@ fun HomeScreen(
             onDismiss = { sheet = null },
             onOpenSettings = { sheet = null; onOpenSettings() },
         )
-        sheet == SHEET_CREATE -> CreateVideoSheet(
+        sheet == SHEET_READINESS -> ReadinessSheet(
+            state = state,
             onDismiss = { sheet = null },
-            onOpenStudio = { sheet = null; onOpenStudio() },
+            onRefresh = onRefresh,
+            onOpenComponent = { component -> sheet = SHEET_COMPONENT_PREFIX + component.name },
         )
         sheet?.startsWith(SHEET_COMPONENT_PREFIX) == true -> {
             val name = sheet!!.removePrefix(SHEET_COMPONENT_PREFIX)
@@ -188,7 +230,7 @@ fun HomeScreen(
             if (status != null) {
                 ComponentSheet(
                     status = status,
-                    onDismiss = { sheet = null },
+                    onDismiss = { sheet = SHEET_READINESS },
                     onOpenBrowser = { sheet = null; onOpenBrowser() },
                     onOpenSettings = { sheet = null; onOpenSettings() },
                 )
@@ -198,16 +240,72 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ComponentRow(status: ComponentStatus, onClick: () -> Unit) {
-    GlassStatusRow(
-        title = status.component.title,
-        kind = status.kind,
-        detail = status.detail,
-        icon = status.component.icon(),
+private fun ContinueRow(projects: List<Project>, nowMillis: Long, onOpenProject: (String) -> Unit) {
+    val spacing = GoFlowTheme.spacing
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().testTag("continue_row"),
+        contentPadding = PaddingValues(horizontal = spacing.screen),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        items(projects, key = { it.id }) { project ->
+            ProjectPoster(
+                project = project,
+                nowMillis = nowMillis,
+                onClick = { onOpenProject(project.id) },
+                modifier = Modifier.width(176.dp).aspectRatio(0.74f).testTag("project_${project.id}"),
+            )
+        }
+    }
+}
+
+/** "n of 6 ready" with one small icon per production component; opens the full list. */
+@Composable
+private fun ReadinessCard(state: HomeUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = GoFlowTheme.colors
+    GlassCard(
+        modifier = modifier.fillMaxWidth().testTag("readiness_card"),
         onClick = onClick,
-        onClickLabel = "Show details",
-        modifier = Modifier.testTag("status_${status.component.name}"),
-    )
+        onClickLabel = "Show production readiness",
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Production readiness", style = GoFlowTheme.typography.titleSmall, color = colors.textPrimary)
+                Text(
+                    if (state.checking) "Checking this device…" else "${state.readyCount} of ${state.components.size} ready · ${state.lastChecked.orEmpty()}",
+                    style = GoFlowTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
+            }
+            Icon(GoFlowIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.textTertiary)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            state.components.forEach { ComponentBadge(it) }
+        }
+    }
+}
+
+@Composable
+private fun ComponentBadge(status: ComponentStatus) {
+    Box(Modifier.size(44.dp)) {
+        Box(
+            Modifier.size(40.dp).align(Alignment.Center).glass(CircleShape, GlassTone.Subtle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(status.component.icon(), contentDescription = null, modifier = Modifier.size(20.dp), tint = GoFlowTheme.colors.textPrimary)
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .clip(CircleShape)
+                .background(GoFlowTheme.colors.backgroundMiddle)
+                .padding(2.dp),
+        ) {
+            StatusDot(status.kind, size = 9.dp)
+        }
+    }
 }
 
 internal fun ProductionComponent.icon(): ImageVector = when (this) {
@@ -221,5 +319,5 @@ internal fun ProductionComponent.icon(): ImageVector = when (this) {
 
 private const val SHEET_NOTIFICATIONS = "notifications"
 private const val SHEET_ACCOUNT = "account"
-private const val SHEET_CREATE = "create"
+private const val SHEET_READINESS = "readiness"
 private const val SHEET_COMPONENT_PREFIX = "component:"

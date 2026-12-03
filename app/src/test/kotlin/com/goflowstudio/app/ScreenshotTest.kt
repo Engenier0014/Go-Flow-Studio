@@ -19,7 +19,10 @@ import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.goflowstudio.core.data.project.CreateResult
 import com.goflowstudio.core.model.GlassBlurMode
+import com.goflowstudio.core.model.NewProjectRequest
+import com.goflowstudio.core.model.VideoFormat
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -89,16 +92,20 @@ class ScreenshotTest {
     }
 
     @Test
-    fun homeWithLemurInstalled() {
-        start(lemur = "4.2.0")
-        compose.onNodeWithTag("home_list").performScrollToNode(hasTestTag("status_CloudRendering"))
-        shot("home_lemur_installed")
+    fun homeWithProjects() {
+        val app = start(lemur = "4.2.0")
+        app.createProject("A happy nursery rhyme about five little ducks learning to count", profileId = "little-melody-world")
+        app.createProject("A calm explanation of the five pillars of Islam for children", profileId = "islamic-content")
+        app.createProject("A lighthouse keeper finds a message in a bottle on a stormy night", title = "The Lighthouse", profileId = "cinematic-storytelling")
+        compose.waitForTag("continue_row")
+        compose.bringToCenter("home_list", hasTestTag("continue_row"))
+        shot("home_with_projects")
     }
 
     @Test
     fun homeOffline() {
         start(online = false)
-        compose.onNodeWithTag("home_list").performScrollToNode(hasTestTag("status_FlowBrowser"))
+        compose.bringToCenter("home_list", hasText("You're offline"))
         shot("home_offline")
     }
 
@@ -106,20 +113,22 @@ class ScreenshotTest {
     fun homeWithBlurOff() {
         start(blur = GlassBlurMode.Off)
         shot("home_blur_off_1")
-        compose.onNodeWithTag("home_list").performScrollToNode(hasTestTag("status_CloudRendering"))
-        shot("home_blur_off_2")
+    }
+
+    @Test
+    fun homeDeckSwiped() {
+        start()
+        compose.onNodeWithTag("style_deck_front").performCustomAction("Next style")
+        shot("home_deck_second_style")
     }
 
     @Test
     fun homeSheets() {
-        start()
-        compose.onNodeWithTag("create_new_video").tap()
-        compose.waitForTag("create_sheet")
-        screen("sheet_create_video")
-        compose.onNodeWithContentDescription("Close").tap()
-        compose.waitForIdle()
-
-        compose.bringToCenter("home_list", hasTestTag("status_FlowBrowser"))
+        start(lemur = "4.2.0")
+        compose.bringToCenter("home_list", hasTestTag("readiness_card"))
+        compose.onNodeWithTag("readiness_card").tap()
+        compose.waitForTag("readiness_sheet")
+        screen("sheet_readiness")
         compose.onNodeWithTag("status_FlowBrowser").tap()
         compose.waitForTag("component_sheet")
         screen("sheet_component_flow_browser")
@@ -128,6 +137,64 @@ class ScreenshotTest {
 
         compose.onNodeWithContentDescription("Your studio").tap()
         screen("sheet_account")
+    }
+
+    @Test
+    fun newVideo() {
+        start()
+        compose.onNodeWithTag("create_new_video").tap()
+        compose.waitForTag("composer")
+        pages("new_video_list", "new_video", max = 3)
+        compose.onNodeWithTag("new_video_list").performScrollToIndex(0)
+        compose.onNodeWithTag("idea_field").performTextInput("Ducks")
+        compose.onNodeWithTag("create_project").tap()
+        shot("new_video_refused")
+    }
+
+    @Test
+    fun projectBoard() {
+        val app = start()
+        val id = app.createProject("A lighthouse keeper finds a message in a bottle on a stormy night", title = "The Lighthouse", profileId = "cinematic-storytelling")
+        compose.waitForTag("project_$id")
+        compose.onNodeWithTag("project_$id").tap()
+        compose.waitForTag("project_title")
+        pages("project_list", "project", max = 5)
+        compose.onNodeWithTag("project_list").performScrollToIndex(0)
+        compose.bringToCenter("project_list", hasTestTag("step_Plan"))
+        compose.onNodeWithTag("step_Plan").tap()
+        compose.waitForTag("step_sheet")
+        screen("sheet_project_step")
+        compose.onNodeWithContentDescription("Close").tap()
+        compose.waitForIdle()
+        compose.onNodeWithTag("project_menu").tap()
+        compose.waitForTag("project_menu_sheet")
+        screen("sheet_project_menu")
+        compose.onNodeWithTag("menu_delete").tap()
+        compose.waitForTag("delete_dialog")
+        screen("dialog_delete_project")
+    }
+
+    @Test
+    fun portraitProject() {
+        val app = start()
+        val id = runBlocking {
+            (app.projects.create(NewProjectRequest("A bedtime song about the moon saying goodnight", profileId = "little-melody-world", format = VideoFormat.Portrait)) as CreateResult.Created).project.id
+        }
+        compose.waitForTag("project_$id")
+        compose.onNodeWithTag("project_$id").tap()
+        compose.waitForTag("project_title")
+        shot("project_portrait")
+    }
+
+    @Test
+    fun studioWithProjects() {
+        val app = start()
+        app.createProject("A happy nursery rhyme about five little ducks learning to count", profileId = "little-melody-world")
+        app.createProject("A calm explanation of the five pillars of Islam for children", profileId = "islamic-content")
+        app.createProject("A lighthouse keeper finds a message in a bottle on a stormy night", title = "The Lighthouse", profileId = "cinematic-storytelling")
+        open("Studio")
+        compose.await(describe = { "three posters" }) { compose.onAllNodes(hasTestTagPrefix("project_")).fetchSemanticsNodes().size == 3 }
+        pages("studio_list", "studio_projects", max = 3)
     }
 
     @Test

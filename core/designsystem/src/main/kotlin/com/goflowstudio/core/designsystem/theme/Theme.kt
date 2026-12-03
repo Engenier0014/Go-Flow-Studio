@@ -79,21 +79,21 @@ fun GoFlowTheme(
         darkColorScheme(
             primary = colors.primary,
             onPrimary = colors.onPrimary,
-            primaryContainer = GoFlowPalette.Plum600,
+            primaryContainer = GoFlowPalette.Ocean600,
             onPrimaryContainer = colors.textPrimary,
             secondary = colors.accent,
             onSecondary = colors.onPrimary,
-            tertiary = colors.accentPink,
+            tertiary = colors.accentAqua,
             onTertiary = colors.onPrimary,
             background = colors.background,
             onBackground = colors.textPrimary,
-            surface = GoFlowPalette.Plum850,
+            surface = GoFlowPalette.Ocean850,
             onSurface = colors.textPrimary,
-            surfaceVariant = GoFlowPalette.Plum800,
+            surfaceVariant = GoFlowPalette.Ocean800,
             onSurfaceVariant = colors.textSecondary,
-            surfaceContainer = GoFlowPalette.Plum850,
-            surfaceContainerHigh = GoFlowPalette.Plum800,
-            surfaceContainerLow = GoFlowPalette.Plum900,
+            surfaceContainer = GoFlowPalette.Ocean850,
+            surfaceContainerHigh = GoFlowPalette.Ocean800,
+            surfaceContainerLow = GoFlowPalette.Ocean900,
             outline = colors.textTertiary,
             outlineVariant = colors.divider,
             error = colors.critical,
@@ -128,13 +128,24 @@ fun GoFlowTheme(
 
 internal fun resolveGlassConfig(context: Context, mode: GlassBlurMode, inspection: Boolean): GlassConfig {
     val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !inspection
-    val lowRam = context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
     val enabled = when (mode) {
         GlassBlurMode.Off -> false
         GlassBlurMode.On -> supported
-        GlassBlurMode.Auto -> supported && !lowRam
+        GlassBlurMode.Auto -> supported && isHighPerformanceDevice(context)
     }
     return GlassConfig(blurEnabled = enabled, blurSupported = supported)
+}
+
+/**
+ * Real-time blur re-renders every frame something moves beneath the glass, which budget GPUs
+ * cannot sustain while scrolling. Auto therefore enables it only on phones that declare an Android
+ * media performance class (a certified high-end device) and are not low-RAM devices. Everyone else
+ * gets the same glass without blur, which looks almost identical over the static backdrop.
+ */
+internal fun isHighPerformanceDevice(context: Context): Boolean {
+    val lowRam = context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true
+    val performanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.VERSION.MEDIA_PERFORMANCE_CLASS else 0
+    return !lowRam && performanceClass >= Build.VERSION_CODES.S
 }
 
 /** The system "Remove animations" setting sets the animator duration scale to 0. */

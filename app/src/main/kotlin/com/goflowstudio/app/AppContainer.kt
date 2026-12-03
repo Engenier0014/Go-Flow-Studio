@@ -7,6 +7,7 @@ import com.goflowstudio.core.data.AppearanceRepository
 import com.goflowstudio.core.data.ExternalLauncher
 import com.goflowstudio.core.data.StorageRepository
 import com.goflowstudio.core.data.SystemStatusRepository
+import com.goflowstudio.core.data.project.ProjectRepository
 import com.goflowstudio.feature.browser.BrowserActions
 import com.goflowstudio.feature.browser.LauncherBrowserActions
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,8 @@ class AppContainer(
     val appearance: AppearanceRepository,
     val storage: StorageRepository,
     val browserActions: BrowserActions,
+    /** Video projects saved on this phone. */
+    val projects: ProjectRepository,
     /** Shown in Settings → About, for example "0.1.0-phase1 (1)". */
     val appVersion: String,
 ) {
@@ -41,6 +44,7 @@ class AppContainer(
                 appearance = AppearanceRepository(app),
                 storage = StorageRepository(app),
                 browserActions = LauncherBrowserActions(ExternalLauncher(app)),
+                projects = ProjectRepository.open(app),
                 appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             )
         }

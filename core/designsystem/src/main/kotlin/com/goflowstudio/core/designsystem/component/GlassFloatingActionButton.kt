@@ -54,8 +54,8 @@ fun GlassFloatingActionButton(
                 drawCircle(
                     brush = Brush.radialGradient(
                         0f to colors.accent.copy(alpha = 0.45f),
-                        0.5f to colors.accentPink.copy(alpha = 0.18f),
-                        1f to colors.accentPink.copy(alpha = 0f),
+                        0.5f to colors.accentAqua.copy(alpha = 0.18f),
+                        1f to colors.accentAqua.copy(alpha = 0f),
                         center = Offset(size.width / 2, size.height / 2),
                         radius = r,
                     ),

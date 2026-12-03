@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.goflowstudio.core.designsystem.theme.GoFlowPalette
 import com.goflowstudio.core.designsystem.theme.GoFlowTheme
 
-/** The brand gradient: lavender to rose to peach. */
-val BrandGradientColors = listOf(GoFlowPalette.Lavender, GoFlowPalette.Pink, GoFlowPalette.Peach)
+/** The brand gradient: ice to sky to aqua. */
+val BrandGradientColors = listOf(GoFlowPalette.Ice, GoFlowPalette.Sky, GoFlowPalette.Aqua)
 
 /**
  * The Go-Flow Studio mark: a rounded play shape inside an open ribbon of light that "flows"

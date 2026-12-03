@@ -84,7 +84,7 @@ fun GlassIconButton(
                     .offset(x = (-size * 0.2f), y = size * 0.2f)
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(colors.accentPink),
+                    .background(colors.accentAqua),
             )
         }
     }

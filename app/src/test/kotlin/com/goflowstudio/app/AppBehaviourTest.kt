@@ -9,6 +9,11 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -24,6 +29,7 @@ import com.goflowstudio.core.data.LaunchResult
 import com.goflowstudio.core.model.AppearanceSettings
 import com.goflowstudio.core.model.GlassBlurMode
 import com.goflowstudio.core.model.MotionPreference
+import com.goflowstudio.core.model.ProjectState
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -57,11 +63,25 @@ class AppBehaviourTest {
         storageDispatcher: CoroutineDispatcher = Dispatchers.IO,
     ): TestApp = TestApp(folder.newFolder(), lemur, online, storageDispatcher).also { compose.launch(it) }
 
+    /** Opens the production readiness sheet from its card on Home. */
+    private fun openReadiness() {
+        compose.bringToCenter("home_list", hasTestTag("readiness_card"))
+        compose.onNodeWithTag("readiness_card").performClick()
+        compose.waitForTag("readiness_sheet")
+    }
+
+    /** Checks the summary on the readiness card, which sits below the fold. */
+    private fun assertReadiness(summary: String) {
+        compose.bringToCenter("home_list", hasTestTag("readiness_card"))
+        compose.onNode(hasTestTag("readiness_card") and hasText(summary, substring = true)).assertExists()
+    }
+
     @Test
     fun homeShowsOnlyRealStatuses() {
         start()
         compose.navItem("Home").assertIsSelected()
-        compose.bringToCenter("home_list", hasTestTag("status_FlowExtension"))
+        assertReadiness("0 of 6 ready")
+        openReadiness()
         compose.onNode(hasTestTag("status_FlowBrowser") and hasContentDescription("Status: Not configured")).assertExists()
         compose.onNode(hasTestTag("status_AiDirector") and hasContentDescription("Status: Not configured")).assertExists()
         compose.onNode(hasTestTag("status_EditingBrain") and hasContentDescription("Status: Planned")).assertExists()
@@ -72,7 +92,8 @@ class AppBehaviourTest {
     @Test
     fun installedLemurIsReadyButExtensionSupportIsNotClaimed() {
         start(lemur = "4.2.0")
-        compose.bringToCenter("home_list", hasTestTag("status_FlowExtension"))
+        assertReadiness("1 of 6 ready")
+        openReadiness()
         compose.onNode(hasTestTag("status_FlowBrowser") and hasContentDescription("Status: Ready")).assertExists()
         compose.onNodeWithText("Lemur Browser 4.2.0 is installed · extension support not tested yet").assertExists()
         compose.onNode(hasTestTag("status_FlowExtension") and hasContentDescription("Status: Not configured")).assertExists()
@@ -83,28 +104,118 @@ class AppBehaviourTest {
         start(online = false)
         compose.bringToCenter("home_list", hasText("You're offline"))
         compose.onNodeWithText("You're offline").assertExists()
-        compose.bringToCenter("home_list", hasTestTag("status_FlowBrowser"))
+        openReadiness()
         compose.onNode(hasTestTag("status_FlowBrowser") and hasContentDescription("Status: Offline")).assertExists()
-    }
-
-    @Test
-    fun createNewVideoExplainsPhaseTwoAndOpensTheStudio() {
-        start()
-        compose.onNodeWithTag("create_new_video").performClick()
-        compose.waitForTag("create_sheet")
-        compose.onNodeWithText("Explore the Studio").performClick()
-        compose.waitForIdle()
-        compose.navItem("Studio").assertIsSelected()
-        compose.onNodeWithTag("new_project_button").assertIsNotEnabled()
     }
 
     @Test
     fun statusRowOpensItsDetails() {
         start()
-        compose.bringToCenter("home_list", hasTestTag("status_FlowExtension"))
+        openReadiness()
         compose.onNodeWithTag("status_FlowExtension").performClick()
         compose.waitForTag("component_sheet")
         compose.onNodeWithText("Phase 3").assertExists()
+    }
+
+    @Test
+    fun slideToCreateSavesAProjectAndOpensItsBoard() {
+        val app = start()
+        compose.onNodeWithTag("create_new_video").performClick()
+        compose.waitForTag("composer")
+        compose.onNodeWithTag("bottom_navigation").assertDoesNotExist()
+        // The front style card (Little Melody World) is chosen for the new video.
+        compose.onNodeWithTag("style_little-melody-world").assertIsSelected()
+
+        compose.onNodeWithTag("idea_field").performTextInput("A happy song about five little ducks learning to count")
+        compose.onNodeWithTag("create_project").performClick()
+        compose.waitForTag("project_title")
+        compose.onNodeWithText("A happy song about five little").assertExists()
+        compose.onNode(hasTestTag("step_Plan") and hasStateDescription("Next step")).assertExists()
+
+        val saved = app.savedProjects()
+        assertEquals(1, saved.size)
+        assertEquals("little-melody-world", saved.single().profileId)
+        assertEquals(ProjectState.Draft, saved.single().state)
+
+        // Back returns to Home, where the project waits in Continue.
+        compose.pressBack()
+        compose.waitForTag("continue_row")
+        compose.onNodeWithTag("project_${saved.single().id}").assertExists()
+    }
+
+    @Test
+    fun aTooShortIdeaIsRefusedWithAReason() {
+        val app = start()
+        compose.onNodeWithTag("create_new_video").performClick()
+        compose.waitForTag("composer")
+        compose.onNodeWithTag("idea_field").performTextInput("Ducks")
+        compose.onNodeWithTag("create_project").performClick()
+        compose.onNodeWithText("Describe your video in a few more words.").assertExists()
+        assertEquals(0, app.savedProjects().size)
+        compose.pressBack()
+        compose.waitForTag("home_list")
+    }
+
+    @Test
+    fun theStyleDeckChoosesTheStyle() {
+        start()
+        compose.onNodeWithTag("style_deck_front").performCustomAction("Next style")
+        compose.waitForIdle()
+        compose.onNode(hasText("Islamic & Quran") and hasAnyAncestor(hasTestTag("style_deck_front"))).assertExists()
+        compose.onNodeWithTag("style_deck_front").onChildren().filterToOne(hasClickAction()).performClick()
+        compose.waitForTag("composer")
+        compose.onNodeWithTag("style_islamic-content").assertIsSelected()
+        // The Islamic profile's usual length is 3 minutes.
+        compose.onNodeWithTag("duration_180").assertIsSelected()
+    }
+
+    @Test
+    fun projectsCanBeRenamedDuplicatedAndDeleted() {
+        val app = start()
+        val id = app.createProject("A lighthouse keeper finds a message in a bottle", title = "Lighthouse")
+        compose.waitForTag("project_$id")
+        compose.bringToCenter("home_list", hasTestTag("project_$id"))
+        compose.onNodeWithTag("project_$id").performClick()
+        compose.waitForTag("project_title")
+
+        compose.onNodeWithTag("project_menu").performClick()
+        compose.onNodeWithTag("menu_rename").performClick()
+        compose.waitForTag("rename_field")
+        compose.onNodeWithTag("rename_field").performTextClearance()
+        compose.onNodeWithTag("rename_field").performTextInput("The Lighthouse")
+        compose.onNode(hasText("Save") and hasAnyAncestor(isDialog())).performClick()
+        compose.await(describe = { "the new name" }) { compose.onAllNodesWithText("The Lighthouse").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("project_menu").performClick()
+        compose.onNodeWithTag("menu_duplicate").performClick()
+        compose.await(describe = { "the copy's board" }) { compose.onAllNodesWithText("The Lighthouse (copy)").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, app.savedProjects().size)
+
+        compose.onNodeWithTag("project_menu").performClick()
+        compose.onNodeWithTag("menu_delete").performClick()
+        compose.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+        compose.waitForTag("home_list")
+        compose.await(describe = { "the copy to be deleted" }) { app.savedProjects().size == 1 }
+        assertEquals("The Lighthouse", app.savedProjects().single().title)
+    }
+
+    @Test
+    fun studioListsAndFiltersProjects() {
+        val app = start()
+        app.createProject("A calm explanation of the five pillars for children", profileId = "islamic-content")
+        app.createProject("A bedtime song about the moon and the farm animals")
+        compose.navItem("Studio").performClick()
+        compose.waitForTag("studio_filters")
+        compose.await(describe = { "two posters" }) {
+            compose.onAllNodes(hasTestTagPrefix("project_")).fetchSemanticsNodes().size == 2
+        }
+        compose.onNodeWithTag("filter_Delivered").performClick()
+        compose.waitForTag("studio_empty")
+        compose.onNodeWithText("No delivered projects").assertExists()
+        compose.onNodeWithTag("filter_Drafts").performClick()
+        compose.await(describe = { "the drafts" }) { compose.onAllNodes(hasTestTagPrefix("project_")).fetchSemanticsNodes().size == 2 }
+        compose.onNodeWithTag("new_project_button").assertIsEnabled().performClick()
+        compose.waitForTag("composer")
     }
 
     @Test

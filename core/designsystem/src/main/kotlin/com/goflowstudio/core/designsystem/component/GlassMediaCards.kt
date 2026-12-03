@@ -30,7 +30,7 @@ import com.goflowstudio.core.designsystem.theme.GoFlowTheme
 
 /** Placeholder art for media without a thumbnail yet. */
 val MediaPlaceholderBrush: Brush = Brush.linearGradient(
-    listOf(GoFlowPalette.Plum600, GoFlowPalette.GlowViolet, GoFlowPalette.GlowRose, GoFlowPalette.Peach),
+    listOf(GoFlowPalette.Ocean600, GoFlowPalette.GlowAzure, GoFlowPalette.GlowSky, GoFlowPalette.Ice),
 )
 
 /** A glass card with an image (or placeholder art) above a title. */

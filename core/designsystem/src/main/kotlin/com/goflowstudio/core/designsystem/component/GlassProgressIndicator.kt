@@ -37,7 +37,7 @@ fun GlassProgressIndicator(
     height: Dp = 6.dp,
 ) {
     val colors = GoFlowTheme.colors
-    val fill = Brush.horizontalGradient(listOf(colors.accent, colors.accentPink, colors.accentPeach))
+    val fill = Brush.horizontalGradient(listOf(colors.accent, colors.accentAqua, colors.accentIce))
     val reduced = GoFlowTheme.reducedMotion
     val semantics = if (progress != null) Modifier.progressSemantics(progress.coerceIn(0f, 1f)) else Modifier.progressSemantics()
     val phase = if (progress == null && !reduced) {
@@ -80,7 +80,7 @@ fun GlassSpinner(
     val brush = if (color != null) {
         Brush.sweepGradient(listOf(color.copy(alpha = 0f), color))
     } else {
-        Brush.sweepGradient(listOf(colors.accent.copy(alpha = 0f), colors.accent, colors.accentPink))
+        Brush.sweepGradient(listOf(colors.accent.copy(alpha = 0f), colors.accent, colors.accentAqua))
     }
     Canvas(modifier.size(size).progressSemantics()) {
         val stroke = strokeWidth.toPx()

@@ -47,7 +47,7 @@ fun GlassEmptyState(
             Modifier
                 .size(64.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.30f), colors.accentPink.copy(alpha = 0.18f))))
+                .background(Brush.linearGradient(listOf(colors.accent.copy(alpha = 0.30f), colors.accentAqua.copy(alpha = 0.18f))))
                 .glass(CircleShape, GlassTone.Subtle),
             contentAlignment = Alignment.Center,
         ) {

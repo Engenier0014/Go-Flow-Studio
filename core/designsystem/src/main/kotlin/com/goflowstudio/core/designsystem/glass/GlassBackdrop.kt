@@ -30,7 +30,7 @@ import java.util.Random
 internal val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
- * Root of every Go-Flow screen: the ambient plum background, registered as the lowest glass
+ * Root of every Go-Flow screen: the ambient ocean background, registered as the lowest glass
  * source, with [content] drawn on top.
  *
  * Source layering:
@@ -46,10 +46,13 @@ fun GlassBackdrop(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val hazeState = rememberHazeState()
+    // Without blur nothing samples the sources, so they are not registered at all: registering
+    // them would still record every frame into an extra layer.
+    val hazeState = if (GoFlowTheme.glass.blurEnabled) rememberHazeState() else null
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(modifier.fillMaxSize().background(GoFlowTheme.colors.background)) {
-            AmbientBackground(Modifier.fillMaxSize().hazeSource(hazeState, zIndex = 0f))
+            val source = if (hazeState != null) Modifier.hazeSource(hazeState, zIndex = 0f) else Modifier
+            AmbientBackground(Modifier.fillMaxSize().then(source))
             content()
         }
     }
@@ -73,9 +76,9 @@ fun Modifier.glassContentSource(): Modifier {
 }
 
 /**
- * Deep plum gradient with soft rose, peach, violet and indigo glows, plus fine grain that hides
- * gradient banding. Static on purpose: an animated backdrop would force every glass surface to
- * re-blur on every frame.
+ * Deep ocean gradient lit by sky, ice, azure, aqua and cobalt glows, plus fine grain that hides
+ * gradient banding. Static on purpose: it is drawn once, and nothing above it has to re-render
+ * while the screen is still.
  */
 @Composable
 fun AmbientBackground(modifier: Modifier = Modifier) {
@@ -85,18 +88,19 @@ fun AmbientBackground(modifier: Modifier = Modifier) {
         drawRect(
             Brush.verticalGradient(
                 0f to colors.backgroundTop,
-                0.38f to colors.backgroundMiddle,
-                0.72f to Color(0xFF1C1A2B),
+                0.36f to colors.backgroundMiddle,
+                0.70f to colors.backgroundLow,
                 1f to colors.backgroundBottom,
             ),
         )
         val w = size.width
         val h = size.height
-        glow(Offset(w * 0.52f, -h * 0.06f), w * 1.0f, GoFlowPalette.GlowRose, 0.70f)
-        glow(Offset(w * 0.86f, h * 0.02f), w * 0.48f, GoFlowPalette.GlowPeach, 0.32f)
-        glow(Offset(-w * 0.08f, h * 0.36f), w * 0.78f, GoFlowPalette.GlowViolet, 0.42f)
-        glow(Offset(w * 1.08f, h * 0.60f), w * 0.80f, GoFlowPalette.GlowMauve, 0.32f)
-        glow(Offset(w * 0.18f, h * 0.98f), w * 0.92f, GoFlowPalette.GlowIndigo, 0.26f)
+        // The sky and ice glows peak above the screen: bright at the very top, deeper where text sits.
+        glow(Offset(w * 0.50f, -h * 0.20f), w * 1.02f, GoFlowPalette.GlowSky, 0.62f)
+        glow(Offset(w * 0.86f, -h * 0.06f), w * 0.46f, GoFlowPalette.GlowIce, 0.28f)
+        glow(Offset(-w * 0.10f, h * 0.34f), w * 0.80f, GoFlowPalette.GlowAzure, 0.40f)
+        glow(Offset(w * 1.10f, h * 0.60f), w * 0.80f, GoFlowPalette.GlowAqua, 0.20f)
+        glow(Offset(w * 0.15f, h * 1.00f), w * 0.95f, GoFlowPalette.GlowCobalt, 0.30f)
         drawRect(grain)
     }
 }

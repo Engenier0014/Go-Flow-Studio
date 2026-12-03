@@ -25,10 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.goflowstudio.core.designsystem.brand.BrandMark
 import com.goflowstudio.core.designsystem.brand.BrandWordmark
-import com.goflowstudio.core.designsystem.component.GlassActionPill
 import com.goflowstudio.core.designsystem.component.GlassBanner
 import com.goflowstudio.core.designsystem.component.GlassBottomSheet
 import com.goflowstudio.core.designsystem.component.GlassButton
+import com.goflowstudio.core.designsystem.component.GlassSlideToAction
 import com.goflowstudio.core.designsystem.component.GlassButtonStyle
 import com.goflowstudio.core.designsystem.component.GlassCard
 import com.goflowstudio.core.designsystem.component.GlassChip
@@ -109,7 +109,7 @@ fun ComponentGalleryScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 GlassButton("Saving", onClick = {}, loading = true, style = GlassButtonStyle.Secondary)
             }
             Text("Taps on this page: $taps", style = GoFlowTheme.typography.bodySmall, color = GoFlowTheme.colors.textSecondary)
-            GlassActionPill("Create New Video", onClick = { taps++ })
+            GlassSlideToAction("Slide to count a tap", onComplete = { taps++ })
         }
         section("Icon buttons and floating action button", pad) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
