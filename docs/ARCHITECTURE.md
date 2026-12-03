@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposal (Phase 0).** Nothing here is implemented yet. |
+| Status | **Phase 1 is implemented**: app shell, design system and the five main screens (§5.1). Everything else here is still a proposal. |
 | Open | The **generation backend** (browser plus extension route) is decided only after the device proof of concept (Phase 3). See the [compatibility report](EXTENSION_COMPATIBILITY_REPORT.md). |
 | Rule | A component is shown as connected, ready or running **only after a real check succeeded**. Nothing is reported finished until it works and has been tested. |
 
@@ -59,7 +59,9 @@ interface GenerationBackend {
 
 ### 3.1 Status model (Home and Browser screens)
 
-States: `Connected`, `Ready`, `Not configured`, `Offline`, `Needs attention`, `Running`, `Generating`, `Downloading`, plus **`Not verifiable from Go-Flow`**. Every state records when and how it was last verified.
+States (`StatusKind` in `:core:model`): `Connected`, `Ready`, `Not configured`, `Offline`, `Needs attention`, `Running`, `Generating`, `Downloading`, plus four that keep the UI honest: `Checking…`, **`Not verified`** (Go-Flow cannot confirm it from where it runs), `Not ready` (a combined state whose conditions are not all verified) and `Planned` (not built yet). The screens show when the last check ran.
+
+Phase 1 implements this table for the external-browser column only (`StatusRules`): "Browser online" comes from the network state and a package query for Lemur; the four extension and sign-in rows stay `Not verified`; Production ready stays `Not ready`.
 
 | Indicator | External browser | Embedded GeckoView |
 |---|---|---|
@@ -101,6 +103,22 @@ States: `Connected`, `Ready`, `Not configured`, `Offline`, `Needs attention`, `R
 
 Modules are created **when their phase starts**. No empty placeholder modules.
 
+### 5.1 Implemented in Phase 1
+
+| Module | Contents |
+|---|---|
+| `:app` | `MainActivity` (edge-to-edge), `GoFlowApplication`, `AppContainer` (manual dependency injection), navigation between the five destinations with saved state, back handling, the component gallery route |
+| `:core:model` | Plain Kotlin/JVM: `StatusKind`, `ProductionComponent`, `BrowserIndicator`, `StatusRules` (the honesty rules), appearance settings, storage figures |
+| `:core:data` | `SystemStatusRepository` (connectivity callbacks plus a package query for Lemur, re-checked on resume), `AppearanceRepository` (DataStore), `StorageRepository` (app data and cache sizes, cache clearing), `ExternalLauncher` (opens Flow in Lemur or the Play Store and reports what really happened) |
+| `:core:designsystem` | Tokens, glass rendering with fallback, 15+ glass components, icons, brand mark (see `DESIGN_SYSTEM.md`) |
+| `:feature:home` | Hero, Create New Video (explains Phase 2), production status with details, recent projects (empty state), notifications and account sheets |
+| `:feature:studio` | The production pipeline with the phase that builds each step, Approval Center (empty), studio tools (planned) |
+| `:feature:browser` | Lemur card (install or open Flow), the seven indicators, why some checks cannot be verified |
+| `:feature:library` | Search, filters and the asset categories, each saying which phase fills it |
+| `:feature:settings` | Production connections, appearance (blur and motion), storage, privacy and safety, about, open-source licences, component gallery |
+
+`:core:model` and `:core:data` were created in Phase 1, earlier than the table below planned, because the status rules and settings need them. They hold only what Phase 1 uses.
+
 | Module | Covers (brief's architectural areas) | Phase |
 |---|---|---|
 | `:app` | App shell, navigation host, wiring | 1 |
@@ -134,8 +152,9 @@ Modules are created **when their phase starts**. No empty placeholder modules.
 | Secrets | Android Keystore AES-256-GCM key; ciphertext in DataStore | Jetpack `security-crypto` is deprecated, so it is not used |
 | Files | Storage Access Framework for import and export; media store where needed | — |
 | Rendering | Media3 Transformer on the device (to be evaluated); optional server-side FFmpeg | FFmpegKit is retired and its binaries were withdrawn, so it is not a dependency |
-| Dependency injection | Manual constructor injection to start; Hilt later if the graph grows | No annotation processing beyond Room, to keep phone builds light (decision D11) |
-| SDK levels | compileSdk and targetSdk decided in Phase 1. minSdk 29 is proposed. | Real-time blur (`RenderEffect`) needs API 31+, so a gradient and pre-blur fallback is required |
+| Dependency injection | Manual constructor injection (`AppContainer`); Hilt later only if the graph grows | No annotation processing beyond Room, to keep phone builds light (decision D11) |
+| SDK levels | compileSdk 37.2, targetSdk 36, minSdk 29 (decided in Phase 1) | Compose BOM 2026.12.00 and Haze 2.2.0 require compileSdk 37.2. Real-time blur (`RenderEffect`) needs API 31+; below that, glass uses an opaque tinted fallback |
+| Glass | Haze 2.2.0 | Only the top bar and bottom navigation blur scrolling content; sheets and dialogs never blur (see `DESIGN_SYSTEM.md`) |
 
 The versions are lookups from the official repositories on 2026-12-03 (`BUILD_STATUS.md`). Their compatibility is checked when the project is created.
 
@@ -206,5 +225,7 @@ Recovery:
 | D8 | APK builds through CI (GitHub Actions) or a session-installed SDK. Seller code never enters CI or public artifacts. | Proposed |
 | D9 | Repository visibility | **Pending user (G1)** |
 | D10 | Adapted Gecko copy and Mozilla signing | **Pending seller permission (Q4)** |
-| D11 | DI approach and minSdk | Proposed, confirm in Phase 1 |
+| D11 | Manual DI through `AppContainer`; minSdk 29, targetSdk 36, compileSdk 37.2 | Decided (Phase 1) |
 | D12 | Recommended extension settings before any run: auto-confirm credits off, concurrency 1, 3-scene tests | Proposed (user applies them in the extension) |
+| D13 | Glass: Haze blur on API 31+ with an opaque fallback; Auto, On and Off in Settings; no blur in sheets and dialogs; static backdrop | Decided (Phase 1); look and frame rate to be checked on the phone |
+| D14 | Status honesty lives in one place (`StatusRules`) and is unit-tested: no Connected or Ready without a real check | Decided (Phase 1) |

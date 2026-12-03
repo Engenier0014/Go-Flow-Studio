@@ -12,6 +12,9 @@ input/*
 # Extraction / inspection workspace (untrusted extracted files, generated reports)
 work/
 
+# Design references supplied by the user (third-party mockups): kept local while the repo is public
+design/references/
+
 # Python
 __pycache__/
 *.py[cod]

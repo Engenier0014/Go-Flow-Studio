@@ -2,97 +2,101 @@
 
 | | |
 |---|---|
-| Last updated | 2026-12-03 (Phase 0) |
-| Android project (Gradle) | **Not created yet** (Phase 1) |
-| App builds | **N/A**: there is no app code yet |
-| APK | **None produced** |
-| Tests | Extension inspector: **27/27 pass**. Dist-rebuild provenance check: **3/3 bundles identical**. |
-| Device tests | **None**. No Android device was available to this session. |
-| Provider or browser connections verified | **None**: Google Flow, extension, browser, ElevenLabs and LLM were all untested. |
+| Last updated | 2026-12-03 (Phase 1) |
+| Android project | **Created**: Gradle, 9 modules (`:app`, `:core:model`, `:core:data`, `:core:designsystem`, `:feature:home`, `:feature:studio`, `:feature:browser`, `:feature:library`, `:feature:settings`) |
+| App builds | **Yes.** `./gradlew :app:assembleDebug` succeeds, with no compiler warnings. |
+| APK | `app/build/outputs/apk/debug/app-debug.apk`: 37,771,926 bytes, version 0.1.0-phase1 (1), signed with this session's debug key (APK Signature Scheme v2, verified with `apksigner`). It is a build output and is not committed. |
+| Tests | **77 / 77 pass** (JVM and Robolectric). Phase 0 extension inspector: 27 / 27. |
+| Device tests | **None.** No phone was connected, and this container has no hardware virtualisation (no KVM), so no emulator either. The APK has **not** been installed or launched anywhere yet. |
+| Provider or browser connections verified | **None.** Phase 1 makes only two real checks: whether the device is online and whether Lemur Browser is installed. Both are covered by Robolectric tests only. Google Flow, the extension, ElevenLabs and the AI provider are untouched. |
 
-## 1. What was built and tested in Phase 0
+## 1. Phase 1 — what was built and tested
+
+| Area | Tests | What they cover |
+|---|---|---|
+| `:core:model` | 11 | Status rules: nothing is reported Connected or Ready without a real check; Production ready only when all six checks are positive, which cannot happen in Phase 1; offline handling; the seven browser indicators |
+| `:core:designsystem` | 7 | `ContrastTest`: WCAG contrast of every glass tone over the brightest backdrop, with blur on and off (see `DESIGN_SYSTEM.md`) |
+| `:core:data` | 18 | Package-manager check for Lemur (Robolectric `ShadowPackageManager`), connectivity callbacks, storage measurement and cache clearing (symlinks are not followed), DataStore appearance settings, the status repository's timing and refresh |
+| `:feature:home`, `:feature:library`, `:feature:browser` | 3 + 5 + 4 | View models: honest statuses, offline state and greeting on Home; library search and filters; opening Flow in Lemur, and the messages when that is not possible |
+| `:app` | 29 | 15 behaviour tests driving the real app with touch input (navigation, back, sheets, dialogs, saved settings, cache clearing, browser launch results, offline banner, honesty checks), 13 screenshot tests (32 images, every screen and sheet), 1 launch test of `MainActivity` |
+
+```sh
+./gradlew :core:model:test :core:designsystem:testDebugUnitTest :core:data:testDebugUnitTest \
+    :feature:home:testDebugUnitTest :feature:library:testDebugUnitTest \
+    :feature:browser:testDebugUnitTest :app:testDebugUnitTest
+./gradlew :app:assembleDebug
+```
+
+Screenshots are written to `app/build/outputs/roborazzi/`. They were reviewed by eye. They are not compared against stored images yet.
+
+**What the tests cannot show.**
+
+- Robolectric approximates rendering. Glass blur, animation smoothness and frame rate must be checked on the phone.
+- Lemur detection was tested with a simulated package manager, not the real Lemur app.
+- Opening Google Flow was tested by recording the intents the app sends, not by opening a browser.
+
+## 2. Toolchain
+
+| Component | Version | Note |
+|---|---|---|
+| Gradle (wrapper) | 9.9.3 | The wrapper JAR matches Gradle's published SHA-256, and `distributionSha256Sum` pins the download |
+| Android Gradle Plugin | 9.5.3 | Compiles Kotlin itself, so modules do not apply `kotlin-android` |
+| Kotlin | 2.5.0 | With the Compose compiler plugin |
+| Compose BOM | 2026.12.00 | Material3 1.5.0 underneath the Go-Flow components |
+| Haze | 2.2.0 | Glass blur (Apache 2.0) |
+| AndroidX | core-ktx 1.19.1, activity-compose 1.13.0, lifecycle 2.11.1, DataStore 1.3.0 | — |
+| Coroutines | 1.11.0 | — |
+| Tests | JUnit 4.13.2, Robolectric 4.18.1, Roborazzi 1.81.0, androidx.test core 1.7.0 | — |
+| SDK levels | compileSdk 37.2 (API 37, minor level 2), targetSdk 36, minSdk 29 | Compose BOM 2026.12.00 and Haze 2.2.0 require compileSdk 37.2. Android 17's behaviour changes are not opted into until they can be tested on a device. Blur needs API 31+; older phones use the tinted fallback. |
+| Build tools | 37.0.0 | `aapt2`, `apksigner` |
+| JDK | OpenJDK 21 | Bytecode targets Java 17 |
+
+## 3. Environment of this session
+
+This is an ephemeral cloud container, **not** the target phone.
+
+| Item | State |
+|---|---|
+| OS / CPU / RAM | Ubuntu 24.04, x86_64, 4 vCPU, 15 GiB; no KVM |
+| Android SDK | Installed for this session in `/opt/android-sdk`: platforms 36, 37.0 and 37.2, build-tools 36.0.0 and 37.0.0, platform-tools. It disappears with the container. |
+| Network | Maven Central answered **HTTP 429 (rate limited)** for some artifacts. See below. |
+
+**Maven Central workaround (session-local, not committed).** A Gradle init script in `~/.gradle/init.d/` added Google's official Maven Central mirror (`https://maven-central.storage-download.googleapis.com/maven2/`) ahead of `mavenCentral()`. It also pointed Robolectric's runtime download at the same mirror (`robolectric.dependency.repo.url`). The project's own repository settings are unchanged. Builds elsewhere (GitHub Actions, Termux) normally need no workaround.
+
+## 4. Ways to build the APK yourself
+
+The user develops on an Android phone with Termux and has no desktop.
+
+| Path | How | Status |
+|---|---|---|
+| **GitHub Actions (recommended)** | A workflow installs the SDK, runs the tests and `./gradlew assembleDebug`, and uploads the APK for download on the phone | Not set up yet. A release keystore must be a CI secret, never committed. **Seller code must never enter CI or public artifacts.** |
+| Termux on the phone | `openjdk-21`, the Android command-line tools and a native `aapt2` (`android.aapt2FromMavenOverride`) | Not tried. A 9-module Compose build is heavy for 6 GB RAM. |
+| A cloud session like this one | Install the SDK, then run the commands in §1 | Worked in Phase 1 |
+
+**Debug signing.** Every debug build is signed with the debug key of the machine that built it. An APK from a different machine cannot update the installed app: uninstall first. A fixed signing key arrives with the CI workflow.
+
+## 5. Known issues and gaps
+
+- Nothing has run on a physical device or emulator yet. Glass blur, performance, TalkBack and the Lemur launch need checking on the phone.
+- The debug APK is large (37.8 MB) because it is not minified. A release build with R8 will be much smaller.
+- Screenshot tests record images but do not yet fail on visual changes.
+- There is no CI workflow yet.
+
+## 6. Phase 0 checks (still valid)
 
 | Item | Command | Result |
 |---|---|---|
-| Inspector unit tests (traversal, absolute/drive/backslash paths, symlink, FIFO, zip bomb, encryption, duplicates, overlapping entries, path conflict, CRX, non-ZIP, case collision, validate-only, safe extraction, exec-bit stripping, refusal cases, manifest parsing, API/host scan, secret redaction, remote-code detection) | `python3 -I tools/extension_inspector/test_inspect_extension.py -v` | `Ran 27 tests … OK` (also with `-W error::UserWarning`) |
+| Extension inspector unit tests | `python3 -I tools/extension_inspector/test_inspect_extension.py -v` | `Ran 27 tests … OK` |
 | Inspection of the supplied ZIP | `python3 -I tools/extension_inspector/inspect_extension.py input/flow-extension.zip --out work/… --json … --markdown …` | `ACCEPTED: 47 entries … errors=0 warnings=0 extracted=True` |
-| Provenance: rebuild `dist/` from the included sources | `node tools/extension_inspector/verify_dist_rebuild.mjs <package> <out>` (esbuild 0.28.2) | `IDENTICAL` × 3; refusal cases checked (non-empty or inside-package output, cwd inside the package, a source escaping the package) |
-
-The extracted files and generated reports were kept in a scratch directory outside the repository. They are not committed.
-
-## 2. Environment of this session
-
-This is an ephemeral cloud container. It is **not** the target phone.
-
-| Tool | Version / state |
-|---|---|
-| OS | Ubuntu 24.04.5 LTS, x86_64, kernel 6.18 |
-| CPU / RAM / disk | 4 vCPU / 15 GiB / about 60 GB free |
-| JDK | OpenJDK 21.0.13.1 (`/usr/lib/jvm/java-21-openjdk-amd64`) |
-| Gradle | 8.14.3 (embedded Kotlin 2.0.21 for build scripts) |
-| Kotlin compiler (`kotlinc`) | not installed (Gradle's Kotlin plugin would supply one) |
-| Android SDK, `sdkmanager`, `adb`, `aapt2` | **not installed**; `ANDROID_HOME` unset |
-| Python | 3.13.18 |
-| Node / npm | 22.23.5 / 10.9.9 |
-| git / GitHub CLI | 2.43.0 / 2.89.0 |
-
-**Network.**
-
-- Outbound HTTPS goes through the session's policy proxy.
-- Early in the session, connections to Maven Central, Google Maven (`dl.google.com`) and Mozilla Maven were **refused by the proxy (HTTP 403)**.
-- Later in the same session the same hosts answered normally (200 or 30x), as did `services.gradle.org` and `plugins.gradle.org`. The cause (a policy update or a transient fault) was not determined.
-- Future sessions should re-check before relying on these hosts.
-
-## 3. Dependency versions found (lookup only)
-
-These values were read from the official repositories' metadata on 2026-12-03. Nothing was downloaded into a build, and compatibility between them has not been tested.
-
-| Component | Latest found | Note |
-|---|---|---|
-| Android Gradle Plugin | 9.5.3 (stable) | 9.6.0-alpha08 preview also listed |
-| Gradle | 9.9.3 | — |
-| Kotlin | 2.5.0 | — |
-| Compose BOM | 2026.12.00 | — |
-| Room | 2.8.5 | — |
-| WorkManager | 2.12.0 | — |
-| DataStore | 1.3.0 | — |
-| Media3 | 1.12.0-rc01 | pre-release; latest stable not checked |
-| GeckoView (release) | 161.0.20261130185826 | `geckoview-arm64-v8a` AAR 93,448,531 B (about 89 MiB); universal AAR 249,726,578 B |
-
-## 4. Ways to build an APK later
-
-The user develops from an Android phone with Termux and has no desktop.
-
-| Path | How | Pros | Cons / status |
-|---|---|---|---|
-| **GitHub Actions (recommended)** | A workflow installs the SDK, runs `./gradlew assembleDebug` and the tests, and uploads the APK as an artifact to download on the phone | No load on the phone; reproducible | Debug signing needs care. A release keystore must be a CI secret, never committed. Private repositories have a monthly free-minutes quota (check GitHub's current limits). **Seller code must never enter CI or public artifacts.** |
-| Termux on the phone | Install `openjdk-21`, the Android command-line tools and the native `aapt2`; set `android.aapt2FromMavenOverride` | Offline, local | Slow and memory-hungry with 6 GB RAM. **Not verified.** |
-| This cloud container | Install the Android command-line tools each session (or via an environment setup script) | Fast machine | Ephemeral, so the SDK must be re-installed or scripted. Network access must be confirmed first. |
-
-A local build that bundles an adapted extension copy (GeckoView route only, if the seller permits it) must happen **outside** public CI. The adapted copy stays in ignored local paths.
-
-## 5. Reproducing the Phase 0 checks
+| Provenance: rebuild `dist/` from the included sources | `node tools/extension_inspector/verify_dist_rebuild.mjs <package> <out>` (esbuild 0.28.2) | `IDENTICAL` × 3 |
 
 ```sh
-cd Go-Flow-Studio                      # repository root; the ZIP is in input/ (not committed)
 sha256sum input/flow-extension.zip     # expect 0605cc9f…f08c (see input/README.md)
-
 python3 -I tools/extension_inspector/test_inspect_extension.py -v
-
 python3 -I tools/extension_inspector/inspect_extension.py input/flow-extension.zip \
     --out work/extension-inspection/extracted \
     --json work/extension-inspection/report.json \
     --markdown work/extension-inspection/report.md
-
-# Optional provenance check (needs Node; installs esbuild into a separate tool directory)
-TOOLDIR="$(mktemp -d)"; npm install --prefix "$TOOLDIR" esbuild@0.28.2
-ESBUILD_MODULE="$TOOLDIR/node_modules/esbuild" node tools/extension_inspector/verify_dist_rebuild.mjs \
-    work/extension-inspection/extracted/flow-batch-studio work/extension-inspection/rebuild
 ```
 
-## 6. Known issues and gaps
-
-- There is no Android build toolchain in this session, and no Android project.
-- The inspector has not been run inside Termux yet. It uses only the Python standard library, so it is expected to work.
-- The dependency versions above are lookups, not a tested combination.
-- Nothing has been verified on a device: the Lemur and GeckoView test plans are in the compatibility report, §13.
+The extracted files and generated reports stay outside the repository.

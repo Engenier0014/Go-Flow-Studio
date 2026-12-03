@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Network state only: lets Go-Flow show "Offline" honestly. No internet permission is needed for this. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Android 11+ package visibility: only what the status checks need. -->
+    <queries>
+        <!-- Lemur Browser, the external browser that can load the Flow extension. -->
+        <package android:name="com.lemurbrowser.exts" />
+        <!-- Any app that can open https links (to open Google Flow). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <!-- The Play Store listing for Lemur Browser. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="market" />
+        </intent>
+    </queries>
+</manifest>
